@@ -1,0 +1,6 @@
+__pycache__/
+*.py[cod]
+
+/snapshot.jpg
+/frames.mjpg
+/jetion-[0-9]*.jpg
