@@ -1,0 +1,32 @@
+plugins {
+    id 'com.android.application'
+}
+
+def cameraHost = providers.gradleProperty('jetionCameraHost').getOrElse('192.168.10.123')
+def octet = /(?:0|[1-9][0-9]?|1[0-9]{2}|2[0-4][0-9]|25[0-5])/
+if (!(cameraHost ==~ /${octet}(?:\.${octet}){3}/)) {
+    throw new GradleException('jetionCameraHost must be a numeric IPv4 address (e.g. 10.0.2.2)')
+}
+
+android {
+    namespace 'com.curreta.jetion'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'com.curreta.jetion'
+        minSdk 29
+        targetSdk 36
+        versionCode 1
+        versionName '1.0'
+        buildConfigField 'String', 'CAMERA_HOST', "\"${cameraHost}\""
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

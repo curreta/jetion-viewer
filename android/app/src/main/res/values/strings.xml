@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="viewer_title">Jetion Viewer</string>
+    <string name="connecting">Connecting to camera…</string>
+    <string name="live">Live</string>
+    <string name="unreachable">Camera not reachable</string>
+    <string name="connection_lost">Connection lost</string>
+    <string name="wifi_help">Join the camera’s Wi-Fi, even if Android says it has no internet.</string>
+    <string name="retry">Retry</string>
+    <string name="wifi_settings">Wi-Fi settings</string>
+    <string name="wifi_settings_error">Couldn’t open Wi-Fi settings.</string>
+    <string name="snapshot">Snapshot</string>
+    <string name="saving">Saving…</string>
+    <string name="snapshot_saved">Snapshot saved to Photos.</string>
+    <string name="snapshot_failed">Couldn’t save snapshot.</string>
+</resources>

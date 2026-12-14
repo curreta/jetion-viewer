@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="viewer_background">#171A1F</color>
+    <color name="viewer_feed">#080A0D</color>
+    <color name="viewer_text">#F1F4F7</color>
+    <color name="viewer_muted">#B5BEC9</color>
+    <color name="viewer_accent">#BFDBFC</color>
+    <color name="viewer_accent_ink">#152B43</color>
+    <color name="viewer_control">#242A32</color>
+    <color name="viewer_control_disabled">#22262C</color>
+    <color name="viewer_text_disabled">#8D97A3</color>
+    <color name="viewer_live">#79DCAB</color>
+    <color name="viewer_warning">#F5C777</color>
+</resources>
