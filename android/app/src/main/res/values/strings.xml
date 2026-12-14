@@ -13,4 +13,9 @@
     <string name="saving">Saving…</string>
     <string name="snapshot_saved">Snapshot saved to Photos.</string>
     <string name="snapshot_failed">Couldn’t save snapshot.</string>
+    <string name="record">Record</string>
+    <string name="stop">Stop</string>
+    <string name="recording">Recording</string>
+    <string name="video_saved">Video saved to Movies/Jetion.</string>
+    <string name="video_failed">Couldn’t save video.</string>
 </resources>

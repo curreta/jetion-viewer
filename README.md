@@ -34,6 +34,12 @@ Wi-Fi settings can disconnect you. If the feed stops, rejoin the camera's Wi-Fi
 (using the new name or password if changed), then close and reopen the viewer.
 If a settings request times out, check whether it applied before retrying.
 
+## Android
+
+For Android 10 or newer, get the APK when available from
+[GitHub Releases](https://github.com/curreta/jetion-viewer/releases).
+See the [Android README](android/README.md) for installation and use.
+
 ## Command line
 
 ```sh

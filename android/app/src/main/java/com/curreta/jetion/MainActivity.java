@@ -47,9 +47,11 @@ public final class MainActivity extends Activity {
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
     private static final Executor SNAPSHOTS = Executors.newSingleThreadExecutor();
 
-    // A save can outlive the activity during rotation. These fields are main-thread only.
+    // Saves can outlive the activity during rotation. These fields are main-thread only.
     private static boolean saving;
     private static int saveResult;
+    private static Recording recording;
+    private static int videoResult;
     private static WeakReference<MainActivity> visible = new WeakReference<>(null);
 
     private enum State { CONNECTING, LIVE, UNREACHABLE, LOST }
@@ -57,13 +59,15 @@ public final class MainActivity extends Activity {
     private record Frame(Bitmap bitmap, byte[] jpeg) {}
 
     private final Object frameLock = new Object();
+    private final Object recordingOwner = new Object();
     private final Runnable presentFrame = this::presentLatestFrame;
     // Guarded by frameLock. Only the newest unpresented frame is kept.
     private Attempt active;
     private Frame pending;
     private boolean framePosted;
 
-    // Main thread only. Updated in the same turn as the displayed bitmap.
+    // Main thread only. Updated in the same turn as the preview.
+    private Bitmap displayedBitmap;
     private byte[] displayedJpeg;
     private State state = State.CONNECTING;
     private boolean returningFromWifi;
@@ -73,6 +77,7 @@ public final class MainActivity extends Activity {
     private ProgressBar progress;
     private LinearLayout help;
     private Button snapshot;
+    private Button recordButton;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -89,6 +94,7 @@ public final class MainActivity extends Activity {
         returningFromWifi = false;
         connect();
         showSaveResult();
+        showVideoResult();
     }
 
     @Override
@@ -99,6 +105,13 @@ public final class MainActivity extends Activity {
             returningFromWifi = false;
             connect();
         }
+    }
+
+    @Override
+    protected void onPause() {
+        finishOwnedRecording();
+        updateRecording();
+        super.onPause();
     }
 
     @Override
@@ -258,7 +271,24 @@ public final class MainActivity extends Activity {
 
         snapshot = button(R.string.snapshot, true);
         snapshot.setOnClickListener(view -> saveSnapshot());
-        controls.addView(snapshot, wrap());
+        recordButton = button(R.string.record, false);
+        recordButton.setOnClickListener(view -> toggleRecording());
+        LinearLayout capture = new LinearLayout(this);
+        capture.setOrientation(stack ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
+        controls.addView(capture, wrap());
+        if (stack) {
+            capture.addView(snapshot, wrap());
+            LinearLayout.LayoutParams recordParams = wrap();
+            recordParams.topMargin = dp(6);
+            capture.addView(recordButton, recordParams);
+        } else {
+            LinearLayout.LayoutParams snapshotParams = new LinearLayout.LayoutParams(0,
+                    LinearLayout.LayoutParams.WRAP_CONTENT, 1);
+            snapshotParams.setMarginEnd(dp(8));
+            capture.addView(snapshot, snapshotParams);
+            capture.addView(recordButton, new LinearLayout.LayoutParams(0,
+                    LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        }
         setContentView(root);
         root.requestApplyInsets();
     }
@@ -371,6 +401,7 @@ public final class MainActivity extends Activity {
     }
 
     private void disconnect() {
+        finishOwnedRecording();
         Attempt previous;
         synchronized (frameLock) {
             previous = active;
@@ -383,6 +414,7 @@ public final class MainActivity extends Activity {
             previous.session.close();
         }
         feed.setImageDrawable(null);
+        displayedBitmap = null;
         displayedJpeg = null;
     }
 
@@ -405,7 +437,11 @@ public final class MainActivity extends Activity {
             return;
         }
         feed.setImageBitmap(frame.bitmap());
+        displayedBitmap = frame.bitmap();
         displayedJpeg = frame.jpeg();
+        if (isRecordingHere()) {
+            recording.recorder.offer(displayedBitmap);
+        }
         if (state != State.LIVE) {
             state = State.LIVE;
             renderState();
@@ -425,18 +461,96 @@ public final class MainActivity extends Activity {
     }
 
     private void renderState() {
-        status.setText(switch (state) {
-            case CONNECTING -> R.string.connecting;
-            case LIVE -> R.string.live;
-            case UNREACHABLE -> R.string.unreachable;
-            case LOST -> R.string.connection_lost;
-        });
         boolean connecting = state == State.CONNECTING;
         progress.setVisibility(connecting ? View.VISIBLE : View.GONE);
         statusDot.setVisibility(connecting ? View.GONE : View.VISIBLE);
-        statusDot.setBackground(shape(state == State.LIVE ? R.color.viewer_live : R.color.viewer_warning, 4));
         help.setVisibility(state == State.UNREACHABLE || state == State.LOST ? View.VISIBLE : View.GONE);
+        updateRecording();
         updateSnapshot();
+    }
+
+    private static final class Recording implements VideoRecorder.Listener {
+        // An opaque token identifies which preview owns the recording without retaining an Activity.
+        private final Object owner;
+        private VideoRecorder recorder;
+        private boolean finishing;
+
+        Recording(Object owner) {
+            this.owner = owner;
+        }
+
+        @Override
+        public void onFinished(boolean saved) {
+            MAIN.post(() -> {
+                if (recording != this) {
+                    return;
+                }
+                recording = null;
+                videoResult = saved ? R.string.video_saved : R.string.video_failed;
+                MainActivity foreground = visible.get();
+                if (foreground != null) {
+                    foreground.updateRecording();
+                    foreground.showVideoResult();
+                }
+            });
+        }
+    }
+
+    private boolean isRecordingHere() {
+        return recording != null && recording.owner == recordingOwner && !recording.finishing;
+    }
+
+    private void toggleRecording() {
+        if (isRecordingHere()) {
+            finishOwnedRecording();
+        } else if (recording == null && state == State.LIVE && displayedBitmap != null) {
+            Recording next = new Recording(recordingOwner);
+            try {
+                next.recorder = VideoRecorder.start(getApplicationContext(), displayedBitmap, next);
+                recording = next;
+            } catch (RuntimeException failure) {
+                Log.w(TAG, "Could not start recording", failure);
+                videoResult = R.string.video_failed;
+                showVideoResult();
+            }
+        }
+        updateRecording();
+    }
+
+    private void finishOwnedRecording() {
+        if (isRecordingHere()) {
+            recording.finishing = true;
+            recording.recorder.finish();
+        }
+    }
+
+    private void updateRecording() {
+        boolean recordingHere = isRecordingHere();
+        int statusLabel = switch (state) {
+            case CONNECTING -> R.string.connecting;
+            case LIVE -> recordingHere ? R.string.recording : R.string.live;
+            case UNREACHABLE -> R.string.unreachable;
+            case LOST -> R.string.connection_lost;
+        };
+        if (!status.getText().equals(getText(statusLabel))) {
+            status.setText(statusLabel);
+            statusDot.setBackground(shape(state == State.LIVE && !recordingHere
+                    ? R.color.viewer_live : R.color.viewer_warning, 4));
+        }
+        int buttonLabel = recordingHere ? R.string.stop
+                : recording != null && recording.finishing ? R.string.saving : R.string.record;
+        if (!recordButton.getText().equals(getText(buttonLabel))) {
+            recordButton.setText(buttonLabel);
+        }
+        recordButton.setEnabled(recordingHere
+                || (recording == null && state == State.LIVE && displayedBitmap != null));
+    }
+
+    private void showVideoResult() {
+        if (videoResult != 0) {
+            Toast.makeText(this, videoResult, Toast.LENGTH_LONG).show();
+            videoResult = 0;
+        }
     }
 
     private void updateSnapshot() {

@@ -1,10 +1,21 @@
 # Jetion Viewer for Android
 
 Jetion Viewer shows the live feed from a Jetion Wi-Fi borescope and saves
-snapshots. It requires Android 10 or newer (API 29+) and does not expose camera
-settings.
+snapshots and videos. It requires Android 10 or newer (API 29+) and does not
+expose camera settings.
 
-## Build and install
+## Install from GitHub
+
+When an APK is available on
+[GitHub Releases](https://github.com/curreta/jetion-viewer/releases), download it
+to your phone and open it to install. If prompted, allow installs from the app
+you used to open the APK. You don't need Google Play.
+
+The GitHub release APK is signed separately from local debug builds. If
+you're replacing a previously installed debug build, uninstall it first:
+Android won't update an app signed with a different key.
+
+## Build and install for development
 
 Install Android SDK Platform 36 and use JDK 17 or 21. The pinned Gradle wrapper
 (8.14.3) does not support running on JDK 25. Point `JAVA_HOME` to the supported
@@ -30,8 +41,8 @@ Tools and USB debugging enabled, run this from `android/`:
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-The build produces a debug-signed APK for direct installation. This project
-does not configure release signing or Google Play publishing.
+`assembleDebug` builds only a debug-signed APK. No release signing key or
+configuration is committed to this repository.
 
 ## Connect to the camera
 
@@ -41,6 +52,10 @@ does not configure release signing or Google Play publishing.
    **Wi-Fi settings** to check or rejoin the camera network, then tap **Retry**.
 3. Tap **Snapshot** while viewing the feed. Snapshots are saved to
    `Pictures/Jetion` and appear in your photo gallery.
+
+Tap **Record** while viewing the live feed, then tap **Stop** to finish. Videos
+are saved as silent MP4 files in `Movies/Jetion`. Recording finishes
+automatically if the feed is lost, you leave the viewer, or you rotate the device.
 
 The default camera endpoint is `192.168.10.123:7060` (TCP). If your camera uses
 a different address, rebuild with a numeric IPv4 address (not a hostname).
